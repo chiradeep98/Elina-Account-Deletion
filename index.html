@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Delete My Account</title>
+  <!-- EmailJS SDK -->
+  <script src="https://cdn.jsdelivr.net/npm/emailjs-com@3/dist/email.min.js"></script>
+  <style>
+    body {
+      font-family: 'Segoe UI', sans-serif;
+      background: linear-gradient(135deg, #f8f8fa, #e0d4f7);
+      margin: 0;
+      height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    /* Overlay */
+    .overlay {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: rgba(0,0,0,0.5);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      z-index: 999;
+    }
+
+    /* Modal */
+    .modal {
+      background: #fff;
+      padding: 40px 30px;
+      border-radius: 15px;
+      width: 90%;
+      max-width: 500px;
+      text-align: center;
+      position: relative;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.12);
+      transform: scale(0.9);
+      opacity: 0;
+      transition: transform 0.3s ease, opacity 0.3s ease;
+    }
+    .modal.show {
+      transform: scale(1);
+      opacity: 1;
+    }
+
+    h2 {
+      color: #e91e63;
+      margin-bottom: 25px;
+      font-size: 28px;
+    }
+
+    label {
+      display: block;
+      text-align: left;
+      margin-bottom: 5px;
+      color: #555;
+      font-weight: 600;
+    }
+
+    input, textarea {
+      width: 100%;
+      padding: 14px;
+      margin-bottom: 20px;
+      border-radius: 8px;
+      border: 1px solid #ccc;
+      font-size: 15px;
+      transition: border-color 0.2s;
+    }
+
+    input:focus, textarea:focus {
+      border-color: #e91e63;
+      outline: none;
+    }
+
+    button {
+      padding: 14px 20px;
+      background: #e91e63;
+      color: white;
+      border: none;
+      border-radius: 8px;
+      font-size: 16px;
+      font-weight: 600;
+      cursor: pointer;
+      position: relative;
+      overflow: hidden;
+      transition: background 0.3s;
+      width: 100%;
+    }
+    button:hover:not(:disabled) { background: #d81b60; }
+    button:disabled { background: #ccc; cursor: not-allowed; }
+
+    .spinner {
+      width: 20px;
+      height: 20px;
+      border: 3px solid rgba(255,255,255,0.3);
+      border-top: 3px solid #fff;
+      border-radius: 50%;
+      animation: spin 1s linear infinite;
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      display: none;
+    }
+    @keyframes spin {
+      0% { transform: translate(-50%, -50%) rotate(0deg); }
+      100% { transform: translate(-50%, -50%) rotate(360deg); }
+    }
+
+    /* Success animation */
+    .checkmark {
+      width: 80px;
+      height: 80px;
+      border-radius: 50%;
+      display: block;
+      stroke-width: 2;
+      stroke: #4CAF50;
+      stroke-miterlimit: 10;
+      margin: 0 auto 20px;
+      box-shadow: inset 0px 0px 0px #4CAF50;
+      animation: fill .4s ease-in-out .4s forwards, scale .3s ease-in-out .9s both;
+    }
+    .checkmark__circle {
+      stroke-dasharray: 166;
+      stroke-dashoffset: 166;
+      stroke-width: 2;
+      stroke-miterlimit: 10;
+      stroke: #4CAF50;
+      fill: none;
+      animation: stroke 0.6s cubic-bezier(.65,.05,.36,1) forwards;
+    }
+    .checkmark__check {
+      transform-origin: 50% 50%;
+      stroke-dasharray: 48;
+      stroke-dashoffset: 48;
+      animation: stroke 0.3s cubic-bezier(.65,.05,.36,1) 0.6s forwards;
+    }
+    @keyframes stroke {
+      100% { stroke-dashoffset: 0; }
+    }
+    @keyframes scale {
+      0%, 100% { transform: none; }
+      50% { transform: scale3d(1.1,1.1,1); }
+    }
+    @keyframes fill {
+      100% { box-shadow: inset 0px 0px 0px 30px #4CAF50; }
+    }
+
+  </style>
+</head>
+<body>
+  <div class="overlay">
+    <div class="modal show" id="modal">
+      <h2>Delete My Account</h2>
+      <form id="deleteForm">
+        <label for="email">Your Email</label>
+        <input type="email" id="email" placeholder="Enter your email" required>
+
+        <label for="reason">Reason for Deletion (optional)</label>
+        <textarea id="reason" rows="4" placeholder="Why do you want to delete your account?"></textarea>
+
+        <button type="submit">
+          <span class="btn-text">Submit Request</span>
+          <div class="spinner"></div>
+        </button>
+      </form>
+
+      <div id="confirmation" style="display:none;">
+        <svg class="checkmark" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 52 52">
+          <circle class="checkmark__circle" cx="26" cy="26" r="25" fill="none"/>
+          <path class="checkmark__check" fill="none" d="M14 27l7 7 16-16"/>
+        </svg>
+        <p>✅ Your deletion request has been sent successfully.</p>
+      </div>
+
+      <p id="errorMsg" style="display:none; color:#721c24; background:#f8d7da; padding:12px; border-radius:8px; margin-top:20px;">❌ Failed to send request. Please try again later.</p>
+    </div>
+  </div>
+
+  <script>
+    emailjs.init("mSmT2cZP-UBOYGnuC");
+
+    const form = document.getElementById('deleteForm');
+    const button = form.querySelector('button');
+    const spinner = button.querySelector('.spinner');
+    const btnText = button.querySelector('.btn-text');
+    const confirmation = document.getElementById('confirmation');
+    const errorMsg = document.getElementById('errorMsg');
+
+    form.addEventListener('submit', async function(e){
+      e.preventDefault();
+      const email = document.getElementById('email').value.trim();
+      const reason = document.getElementById('reason').value.trim();
+      const timestamp = new Date().toLocaleString();
+
+      if(!email) return alert("Please enter your email.");
+
+      spinner.style.display = 'block';
+      btnText.style.visibility = 'hidden';
+      button.disabled = true;
+      errorMsg.style.display = 'none';
+
+      try {
+        // Send user email
+        await emailjs.send(
+          "service_2ntesem",
+          "template_n5wqxqh",
+          { from_email: email, reason: reason },
+          "mSmT2cZP-UBOYGnuC"
+        );
+
+        // Send admin email
+        await emailjs.send(
+          "service_2ntesem",
+          "template_83ne7jc",
+          { from_email: email, to_email:"neuroglowlabs07@gmail.com", reason: reason, timestamp: timestamp },
+          "mSmT2cZP-UBOYGnuC"
+        );
+
+        // Hide form and show confirmation
+        form.style.display = 'none';
+        confirmation.style.display = 'block';
+
+      } catch(err) {
+        console.error("Error sending emails:", err);
+        errorMsg.style.display = 'block';
+      } finally {
+        spinner.style.display = 'none';
+        btnText.style.visibility = 'visible';
+        button.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>
